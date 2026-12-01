@@ -7,8 +7,10 @@ const {
   reviewMembership,
 } = require('../controllers/membershipController');
 const { protect, authorize } = require('../middleware/authMiddleware');
+const { validateId } = require('../middleware/validateId');
 
 const router = express.Router();
+router.param('id', validateId);
 
 // Member
 router.post('/', protect, authorize('member'), requestMembership);

@@ -1,4 +1,4 @@
-// Unit tests for the Gym Membership Manager controllers.
+// Unit tests for the Assignment 1 features (requirement IDs in each describe title).
 // Database calls are stubbed with Sinon, so no MongoDB connection is needed.
 const chai = require('chai');
 const sinon = require('sinon');
@@ -21,7 +21,7 @@ const tomorrow = () => {
 
 afterEach(() => sinon.restore());
 
-describe('Validation rules', () => {
+describe('FR-08 Validation rules (utils/validation.js)', () => {
   it('accepts a valid plan', () => {
     expect(validatePlan({ name: 'Monthly', durationMonths: 1, price: 59 })).to.deep.equal([]);
   });
@@ -38,7 +38,7 @@ describe('Validation rules', () => {
   });
 });
 
-describe('Role guard (authorize)', () => {
+describe('FR-02 Role guard (authorize)', () => {
   it('returns 403 when a member calls an admin route', () => {
     const req = { user: { role: 'member' } };
     const res = mockRes();
@@ -54,7 +54,7 @@ describe('Role guard (authorize)', () => {
   });
 });
 
-describe('Plan controller', () => {
+describe('FR-03, FR-04 Plan controller', () => {
   it('creates a plan (201)', async () => {
     const req = { body: { name: 'Monthly Standard', durationMonths: 1, price: 59 } };
     const created = { _id: id(), ...req.body, isActive: true };
@@ -116,7 +116,7 @@ describe('Plan controller', () => {
   });
 });
 
-describe('Membership workflow', () => {
+describe('FR-05 to FR-07 Membership workflow', () => {
   it('lets a member request an active plan (201, status pending)', async () => {
     const planId = id();
     sinon.stub(Plan, 'findById').resolves({ _id: planId, isActive: true });

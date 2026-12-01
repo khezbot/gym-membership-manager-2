@@ -1,5 +1,7 @@
 // Small, dependency-free validators. Each returns an array of error strings
 // (empty array = valid) so the API can return all problems at once.
+const { daysFromToday } = require('./dates');
+const { OBJECT_ID } = require('../middleware/validateId');
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -35,27 +37,35 @@ const validatePlan = (body = {}, partial = false) => {
   return errors;
 };
 
+const MAX_START_DAYS = 60;
+
+// Start dates are compared as calendar days in the gym's time zone (utils/dates.js),
+// so "today" and "60 days ahead" are both accepted wherever the server runs.
 const validateMembershipRequest = ({ planId, startDate } = {}, now = new Date()) => {
   const errors = [];
   if (!planId) errors.push('Please choose a plan');
+  else if (!OBJECT_ID.test(String(planId))) errors.push('The chosen plan is not valid');
   if (!startDate) {
     errors.push('Start date is required');
   } else {
-    const start = new Date(startDate);
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const maxStart = new Date(today);
-    maxStart.setDate(maxStart.getDate() + 60);
-    if (Number.isNaN(start.getTime())) errors.push('Start date is not a valid date');
-    else if (start < today) errors.push('Start date cannot be in the past');
-    else if (start > maxStart) errors.push('Start date must be within the next 60 days');
+    const days = daysFromToday(startDate, now);
+    if (days === null) errors.push('Start date is not a valid date');
+    else if (days < 0) errors.push('Start date cannot be in the past');
+    else if (days > MAX_START_DAYS) errors.push('Start date must be within the next 60 days');
   }
   return errors;
 };
 
 // Adds whole months to a date (used to compute a membership end date).
+// Works in UTC and keeps the end inside the target month, so 31 January
+// plus one month is 28 (or 29) February rather than early March.
 const addMonths = (date, months) => {
   const d = new Date(date);
-  d.setMonth(d.getMonth() + months);
+  const day = d.getUTCDate();
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() + months);
+  const lastDayOfMonth = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  d.setUTCDate(Math.min(day, lastDayOfMonth));
   return d;
 };
 

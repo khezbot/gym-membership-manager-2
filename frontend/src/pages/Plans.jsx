@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import axiosInstance, { errorMessage } from '../axiosConfig';
 import { Page, Alert, EmptyState, Button, Field, formatPrice } from '../components/ui';
 
-const today = () => new Date().toISOString().slice(0, 10);
+// Today's date (YYYY-MM-DD) in the browser's own time zone, not UTC.
+const today = () => new Date().toLocaleDateString('en-CA');
 
 // Member workflow, step 1–2: browse active plans and request one.
 const Plans = () => {

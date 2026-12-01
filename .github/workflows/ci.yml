@@ -1,5 +1,9 @@
-# Runs the backend unit tests on every push and pull request to main.
-name: CI
+# CI/CD for Gym Membership Manager (IFQ636 Assignment 2)
+#   test   - runs the backend unit tests on every push and pull request to main
+#   deploy - only after the tests pass on a push to main: builds the app on each
+#            EC2 instance's self-hosted runner and restarts it with pm2,
+#            one instance at a time so the load balancer always has one healthy target
+name: CI/CD
 
 on:
   push:
@@ -9,15 +13,90 @@ on:
 
 jobs:
   test:
+    name: Run Tests
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [22]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: ${{ matrix.node-version }}
+
       - name: Install backend dependencies
-        run: npm ci --prefix backend
-      - name: Run unit tests
-        run: npm test --prefix backend
+        working-directory: ./backend
+        run: npm ci
+
+      - name: Run backend unit tests
+        working-directory: ./backend
         env:
-          JWT_SECRET: ci-only-test-secret
+          JWT_SECRET: ci-only-test-secret # tests stub the database, so no real secrets are needed
+        run: npm test
+
+  deploy:
+    name: Deploy to ${{ matrix.target }}
+    needs: test
+    # Skipped until the repository variable DEPLOY_TARGETS is set, so pushes made
+    # before the EC2 runners exist do not wait in the queue for a runner.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_TARGETS != ''
+    runs-on: [self-hosted, '${{ matrix.target }}']
+    strategy:
+      max-parallel: 1 # rolling deployment: one instance at a time
+      fail-fast: false
+      matrix:
+        # Runner labels, set as the repository variable DEPLOY_TARGETS,
+        # e.g. ["gym-1"] with one instance, ["gym-1","gym-2"] once the load balancer is set up.
+        target: ${{ fromJSON(vars.DEPLOY_TARGETS || '["gym-1"]') }}
+    concurrency:
+      group: deploy-${{ matrix.target }}
+      cancel-in-progress: false
+    env:
+      APP_DIR: /home/ubuntu/gym-app
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install backend dependencies
+        working-directory: ./backend
+        run: npm ci --omit=dev
+
+      - name: Install frontend dependencies and build
+        working-directory: ./frontend
+        run: |
+          rm -rf ./build
+          npm ci
+          npm run build
+
+      - name: Copy the build to the app folder
+        run: |
+          mkdir -p "$APP_DIR/backend" "$APP_DIR/frontend"
+          rsync -a --delete --exclude .env ./backend/ "$APP_DIR/backend/"
+          rsync -a --delete ./frontend/build/ "$APP_DIR/frontend/build/"
+          cp ./ecosystem.config.js "$APP_DIR/"
+
+      - name: Write production .env from the PROD secret
+        env:
+          PROD_ENV: ${{ secrets.PROD }} # passed as a variable, never printed or pasted into the script
+        run: |
+          printf '%s\n' "$PROD_ENV" > "$APP_DIR/backend/.env"
+          chmod 600 "$APP_DIR/backend/.env"
+
+      - name: Restart the app with pm2
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          pm2 delete all || true
+          pm2 start ecosystem.config.js
+          pm2 save
+          pm2 status
+
+      - name: Check the deployed API answers
+        run: curl -fsS --retry 10 --retry-delay 3 --retry-all-errors http://localhost/api/health

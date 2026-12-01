@@ -1,5 +1,6 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import Navbar from './components/Navbar';
+import Footer from './components/Footer';
 import ProtectedRoute from './components/ProtectedRoute';
 import Login from './pages/Login';
 import Register from './pages/Register';
@@ -31,6 +32,7 @@ function App() {
         <Route path="/admin/requests" element={<ProtectedRoute role="admin"><MembershipRequests /></ProtectedRoute>} />
         <Route path="*" element={<Home />} />
       </Routes>
+      <Footer />
     </Router>
   );
 }

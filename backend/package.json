@@ -1,6 +1,6 @@
 {
   "name": "gym-membership-backend",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Backend API for Gym Membership Manager",
   "main": "server.js",
   "scripts": {
@@ -8,7 +8,9 @@
     "dev": "nodemon server.js",
     "prod": "node server.js",
     "test": "mocha --exit",
-    "seed": "node scripts/seed.js"
+    "coverage": "c8 --reporter=text --reporter=text-summary mocha --exit",
+    "seed": "node scripts/seed.js",
+    "seed:demo": "node scripts/seed-demo.js"
   },
   "dependencies": {
     "bcrypt": "^5.0.1",
@@ -21,6 +23,7 @@
     "mongoose": "^6.0.14"
   },
   "devDependencies": {
+    "c8": "^10.1.3",
     "esm": "^3.2.25",
     "mocha": "^11.0.1",
     "nodemon": "^2.0.15",

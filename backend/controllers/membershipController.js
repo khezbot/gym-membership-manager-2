@@ -41,7 +41,7 @@ const cancelMembership = async (req, res) => {
     if (!m) return res.status(404).json({ message: 'Membership not found' });
     if (String(m.member) !== String(req.user.id)) return res.status(403).json({ message: 'You can only cancel your own membership' });
     if (!['pending', 'active'].includes(m.status)) {
-      return res.status(400).json({ message: `A ${m.status} membership cannot be cancelled` });
+      return res.status(400).json({ message: `Only pending or active memberships can be cancelled (this one is ${m.status})` });
     }
     m.status = 'cancelled';
     await m.save();

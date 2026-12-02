@@ -4,6 +4,7 @@ const cors = require('cors');
 const connectDB = require('./config/db');
 const { getHealth } = require('./controllers/healthController');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
+const { ExpiryScheduler } = require('./services/expiry/ExpiryScheduler');
 
 dotenv.config();
 
@@ -26,6 +27,7 @@ if (require.main === module) {
     process.exit(1);
   }
   connectDB();
+  ExpiryScheduler.getInstance().start(); // FR-09: expiry check now and every hour
   const PORT = process.env.PORT || 5001;
   app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
 }

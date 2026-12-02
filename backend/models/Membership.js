@@ -1,8 +1,9 @@
 const mongoose = require('mongoose');
 
 // A member's request for / subscription to a plan.
-// Lifecycle: pending -> active | rejected ; pending|active -> cancelled
-const STATUSES = ['pending', 'active', 'rejected', 'cancelled'];
+// Lifecycle: pending -> active | rejected ; pending|active -> cancelled ;
+//            active -> expired (automatically, once the end date has passed)
+const STATUSES = ['pending', 'active', 'rejected', 'cancelled', 'expired'];
 
 const membershipSchema = new mongoose.Schema(
   {
@@ -15,6 +16,9 @@ const membershipSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+// Lets the hourly expiry check find overdue active memberships without scanning everything.
+membershipSchema.index({ status: 1, endDate: 1 });
 
 module.exports = mongoose.model('Membership', membershipSchema);
 module.exports.STATUSES = STATUSES;

@@ -5,6 +5,7 @@ const {
   cancelMembership,
   getAllMemberships,
   reviewMembership,
+  runExpiryCheck,
 } = require('../controllers/membershipController');
 const { protect, authorize } = require('../middleware/authMiddleware');
 const { validateId } = require('../middleware/validateId');
@@ -20,5 +21,6 @@ router.patch('/:id/cancel', protect, authorize('member'), cancelMembership);
 // Admin
 router.get('/', protect, authorize('admin'), getAllMemberships);
 router.patch('/:id/review', protect, authorize('admin'), reviewMembership);
+router.post('/expire', protect, authorize('admin'), runExpiryCheck);
 
 module.exports = router;

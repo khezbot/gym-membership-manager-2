@@ -1,6 +1,7 @@
 const Membership = require('../models/Membership');
 const Plan = require('../models/Plan');
 const { validateMembershipRequest, addMonths } = require('../utils/validation');
+const { ExpiryScheduler } = require('../services/expiry/ExpiryScheduler');
 
 // POST /api/memberships  (member) — request to join a plan
 const requestMembership = async (req, res) => {
@@ -41,7 +42,7 @@ const cancelMembership = async (req, res) => {
     if (!m) return res.status(404).json({ message: 'Membership not found' });
     if (String(m.member) !== String(req.user.id)) return res.status(403).json({ message: 'You can only cancel your own membership' });
     if (!['pending', 'active'].includes(m.status)) {
-      return res.status(400).json({ message: `A ${m.status} membership cannot be cancelled` });
+      return res.status(400).json({ message: `Only pending or active memberships can be cancelled (this one is ${m.status})` });
     }
     m.status = 'cancelled';
     await m.save();
@@ -94,4 +95,23 @@ const reviewMembership = async (req, res) => {
   }
 };
 
-module.exports = { requestMembership, getMyMemberships, cancelMembership, getAllMemberships, reviewMembership };
+// POST /api/memberships/expire  (admin) — run the expiry check now instead of
+// waiting for the hourly timer (FR-09). Returns how many memberships expired.
+const runExpiryCheck = async (req, res) => {
+  try {
+    const scheduler = ExpiryScheduler.getInstance();
+    const expired = await scheduler.runNow();
+    return res.json({ expired: expired.length, ...scheduler.status() });
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
+  }
+};
+
+module.exports = {
+  requestMembership,
+  getMyMemberships,
+  cancelMembership,
+  getAllMemberships,
+  reviewMembership,
+  runExpiryCheck,
+};

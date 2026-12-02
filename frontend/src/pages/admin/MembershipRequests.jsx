@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import axiosInstance, { errorMessage } from '../../axiosConfig';
 import { Page, Alert, EmptyState, StatusBadge, Button, formatDate } from '../../components/ui';
 
-const FILTERS = ['pending', 'active', 'rejected', 'cancelled', ''];
+const FILTERS = ['pending', 'active', 'expired', 'rejected', 'cancelled', ''];
 
 // Admin side of the main workflow: review pending requests.
 const MembershipRequests = () => {
@@ -36,9 +36,20 @@ const MembershipRequests = () => {
     }
   };
 
+  // FR-09: expiry also runs every hour on the server; this runs it straight away.
+  const runExpiryCheck = async () => {
+    try {
+      const { data } = await axiosInstance.post('/api/memberships/expire');
+      setMsg({ type: 'success', text: `Expiry check finished: ${data.expired} membership${data.expired === 1 ? '' : 's'} expired.` });
+      load();
+    } catch (err) {
+      setMsg({ type: 'error', text: errorMessage(err) });
+    }
+  };
+
   return (
     <Page title="Membership requests" subtitle="Approve or reject requests from members.">
-      <div className="mb-4 flex gap-2">
+      <div className="mb-4 flex gap-2 flex-wrap items-center">
         {FILTERS.map((f) => (
           <button
             key={f || 'all'}
@@ -48,6 +59,7 @@ const MembershipRequests = () => {
             {f || 'all'}
           </button>
         ))}
+        <Button variant="secondary" className="ml-auto" onClick={runExpiryCheck}>Run expiry check</Button>
       </div>
       <Alert type={msg.type || 'info'} onClose={() => setMsg({ type: '', text: '' })}>{msg.text}</Alert>
       {loading && <p>Loading…</p>}
